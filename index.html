@@ -999,6 +999,28 @@
     .bs-edit { background: #f0f4ff; color: #4338ca; border: 1px solid #c7d2fe; }
     .bs-edit:hover { background: #e0e7ff; }
 
+    /* ══ OBSERVAÇÕES DO CLIENTE (triângulo ⚠ na coluna Ações) ══ */
+    .bs-obs { background: #fefce8; border: 1px solid #fde68a; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+    .bs-obs:hover { background: #fef9c3; }
+    .bs-obs svg { width: 1.15em; height: 1.15em; display: block; }
+    .bs-obs.tem-obs { background: #fef08a; border-color: #facc15; }
+    .bs-obs.tem-obs:hover { background: #fde047; }
+    .obs-marca { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+    .obs-marca svg { width: 14px; height: 14px; display: block; }
+    .td-nome.com-obs:hover { background: #fefce8 !important; }
+    #obsTooltip {
+      position: fixed; z-index: 1000; display: none; max-width: 320px;
+      background: #fffbeb; color: #78350f; border: 1px solid #fcd34d; border-left: 4px solid #f59e0b;
+      border-radius: 8px; padding: 9px 12px; font-size: 0.82rem; line-height: 1.45;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15); white-space: pre-wrap; word-break: break-word; pointer-events: none;
+    }
+    #obsTooltip .obs-tip-titulo { font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px; color: #b45309; }
+    #obsTexto {
+      width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; border: 1px solid #e2e8f0;
+      border-radius: 8px; font: inherit; font-size: 0.88rem; box-sizing: border-box;
+    }
+    #obsTexto:focus { outline: none; border-color: #facc15; box-shadow: 0 0 0 3px #fef9c3; }
+
     /* ══ BUSCA RÁPIDA ══ */
     .search-wrap {
       position: relative;
@@ -1844,6 +1866,24 @@
     </div>
   </div>
 </div>
+
+<!-- ══ MODAL: OBSERVAÇÕES DO CLIENTE ══ -->
+<div id="modalObs" class="modal-overlay">
+  <div class="modal-box" style="max-width:440px; text-align:left;">
+    <div style="text-align:center; margin-bottom:10px;"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M12 2.5 1.5 21h21L12 2.5Z" fill="#fef08a" stroke="#eab308" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5.5" stroke="#a16207" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.25" fill="#a16207"/></svg></div>
+    <div class="modal-title" style="text-align:center;">Observações</div>
+    <div class="modal-sub" style="text-align:center; margin-bottom:14px;">Cliente: <strong id="obsNome"></strong><br><span style="font-size:0.78rem;">Aparece ao passar o mouse sobre o nome do cliente.</span></div>
+    <textarea id="obsTexto" placeholder="Escreva aqui as observações sobre este cliente..."></textarea>
+    <div class="modal-btns" style="margin-top:16px;">
+      <button class="btn btn-blue" onclick="salvarObs()">💾 Salvar</button>
+      <button class="btn btn-gray" onclick="fecharModalObs()">✗ Cancelar</button>
+    </div>
+    <div style="text-align:center; margin-top:10px;">
+      <button id="obsRemover" class="btn-sm bs-red" onclick="removerObs()">🗑 Apagar observação</button>
+    </div>
+  </div>
+</div>
+<div id="obsTooltip"></div>
 
 <canvas id="canvasRecibo"></canvas>
 <div id="toast">✅ Mensagem copiada!</div>
@@ -3472,8 +3512,10 @@ function renderTabela() {
         `<button class="btn-seta${linhasInvAbertas.has(c.fk) ? ' aberta' : ''}" title="Ver a divisão com ${nomeInvestidor(c)}" onclick="event.stopPropagation();toggleLinhaInv('${c.fk}')">▶</button> `
       : '';
 
+    const obsTxt = (c.obs || '').trim();
+
     const linhaPrincipal = `<tr${trClass}>
-      <td class="td-nome" onclick="selecionarCliente('${nomeEsc}')">${marcador}<strong>${c.nome}</strong></td>
+      <td class="td-nome${obsTxt ? ' com-obs' : ''}"${obsTxt ? ` data-obs="${escAttr(obsTxt)}"` : ''} onclick="selecionarCliente('${nomeEsc}')">${marcador}<strong>${c.nome}</strong>${obsTxt ? `<span class="obs-marca">${ICONE_OBS}</span>` : ''}</td>
       <td data-label="Dt. Solicitação">${c.dataSolic}</td>
       <td data-label="Val. Solicitado" class="td-money">${fmt(c.valorA)}</td>
       <td data-label="%">${c.pct > 0 ? c.pct+'%' : '—'}</td>
@@ -3489,6 +3531,7 @@ function renderTabela() {
           ${btnMsg}
           <button class="btn-sm bs-blue" onclick="gerarReciboCliente('${c.fk}')">🧾</button>
           <button class="btn-sm bs-edit" onclick="abrirModalEditar('${c.fk}')">✏️</button>
+          <button class="btn-sm bs-obs${obsTxt ? ' tem-obs' : ''}" title="${obsTxt ? 'Ver/editar observações' : 'Adicionar observações'}" onclick="abrirModalObs('${c.fk}')">${ICONE_OBS}</button>
           <button class="btn-sm bs-red"  onclick="excluir('${c.fk}')">🗑</button>
         </div>
       </td>
@@ -3650,6 +3693,7 @@ function confirmarRenovacao() {
         status:       'aberto'
       };
       if (c.tipoFixo) novo.tipoFixo = true;
+      if ((c.obs || '').trim()) novo.obs = c.obs;   // observações acompanham a renovação
       // Mantém o investidor: o capital dele continua nesse empréstimo
       if (temInvestidor(c)) {
         novo.investidorFk   = c.investidorFk || null;
@@ -3873,6 +3917,83 @@ function fecharModalEditar() {
 document.getElementById('modalEditar').addEventListener('click', function(e) {
   if (e.target === this) fecharModalEditar();
 });
+
+// ─────────────────────────────
+//  OBSERVAÇÕES DO CLIENTE → Firebase (campo "obs" da cobrança)
+// ─────────────────────────────
+const ICONE_OBS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.5Z" fill="#fef08a" stroke="#eab308" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5.5" stroke="#a16207" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.25" fill="#a16207"/></svg>';
+let pendingObsKey = null;
+
+function escAttr(t) {
+  return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function abrirModalObs(fk) {
+  const c = clientesCache.find(c => c.fk === fk);
+  if (!c) return;
+  pendingObsKey = fk;
+  document.getElementById('obsNome').textContent = c.nome;
+  document.getElementById('obsTexto').value = c.obs || '';
+  document.getElementById('obsRemover').style.display = (c.obs || '').trim() ? '' : 'none';
+  document.getElementById('modalObs').classList.add('open');
+  setTimeout(() => document.getElementById('obsTexto').focus(), 50);
+}
+
+function fecharModalObs() {
+  document.getElementById('modalObs').classList.remove('open');
+  pendingObsKey = null;
+}
+
+function gravarObs(texto) {
+  if (!pendingObsKey || !db) return;
+  const fk = pendingObsKey;
+  fecharModalObs();
+  setLoading(true);
+  db.ref('clientes/' + fk).update({ obs: texto || null })
+    .then(() => { setLoading(false); mostrarToast(texto ? '⚠ Observação salva!' : '🗑 Observação apagada.'); })
+    .catch(e => { setLoading(false); alert('Erro ao salvar observação: ' + e.message); });
+}
+
+function salvarObs()  { gravarObs(document.getElementById('obsTexto').value.trim()); }
+function removerObs() {
+  if (!confirm('Apagar a observação deste cliente?')) return;
+  gravarObs('');
+}
+
+document.getElementById('modalObs').addEventListener('click', function(e) {
+  if (e.target === this) fecharModalObs();
+});
+
+// Balão com a observação ao passar o mouse sobre o nome do cliente
+(function () {
+  const tip = document.getElementById('obsTooltip');
+  let alvo = null;
+  function mostrar(td) {
+    alvo = td;
+    tip.innerHTML = '<div class="obs-tip-titulo">⚠ Observações</div>';
+    tip.appendChild(document.createTextNode(td.getAttribute('data-obs')));
+    tip.style.display = 'block';
+    const r = td.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+    let top  = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    tip.style.left = left + 'px';
+    tip.style.top  = top + 'px';
+  }
+  function esconder() { alvo = null; tip.style.display = 'none'; }
+  document.addEventListener('mouseover', e => {
+    const td = e.target.closest && e.target.closest('td.td-nome[data-obs]');
+    if (td) { if (td !== alvo) mostrar(td); }
+    else if (alvo) esconder();
+  });
+  // Ao rolar a tela, o balão acompanha o nome (ou some se o nome saiu da tela)
+  window.addEventListener('scroll', () => {
+    if (!alvo) return;
+    if (!alvo.isConnected) return esconder();
+    const td = alvo; alvo = null; mostrar(td);
+  }, true);
+})();
 
 // ─────────────────────────────
 //  EXCLUIR → Firebase
