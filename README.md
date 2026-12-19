@@ -9,6 +9,13 @@ celular e no PC como uma página web única (PWA).
 - **Repositório (GitHub Pages):** github.com/magalhaeseduardo71/Gestao-cobrancas
   - O arquivo servido é o `index.html` na raiz do repositório.
 
+## Versão para compartilhar (pasta `versao-amigo/`)
+
+Cópia do app sem a área de investidor, com chave PIX e juros de atraso
+editáveis e usando o Firebase de quem for usar. Passo a passo em
+`versao-amigo/LEIA-ME.md`. Mudanças feitas no `index.html` principal **não**
+passam sozinhas para essa cópia.
+
 ## Tecnologias
 
 - HTML/CSS/JS tudo dentro de um único `index.html` (sem build, sem instalação).
