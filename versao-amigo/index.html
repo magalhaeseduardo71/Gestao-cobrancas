@@ -1949,8 +1949,10 @@ function conectarFirebase() {
 function extrairConfig(texto) {
   const campos = ['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId','measurementId'];
   const cfg = {};
+  // Aspas "curvas" (WhatsApp, Word, iPhone) viram aspas normais antes de ler
+  texto = texto.replace(/[\u201C\u201D\u201E\u2033\u00AB\u00BB]/g, '"').replace(/[\u2018\u2019\u201A\u2032]/g, "'");
   campos.forEach(k => {
-    const m = texto.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
+    const m = texto.match(new RegExp(k + '\\s*:\\s*["\']\\s*([^"\'\\s,]+)\\s*["\']'));
     if (m) cfg[k] = m[1];
   });
 
@@ -2006,7 +2008,18 @@ function pedirLoginFirebase(resolve, reject) {
   if (!senha) { pedirLoginFirebase(resolve, reject); return; }
   auth.signInWithEmailAndPassword(email.trim(), senha)
     .then(cred => { localStorage.setItem('gca_email', email.trim()); resolve(cred.user); })
-    .catch(err => { alert('Falha no login: ' + err.message); pedirLoginFirebase(resolve, reject); });
+    .catch(err => {
+      const cod = String(err.code || '') + ' ' + String(err.message || '');
+      // Configuração do Firebase errada: apaga e volta para a tela de colar o bloco
+      if (/api-key|invalid-api-key|project-not-found|configuration-not-found/i.test(cod)) {
+        alert('A configuração do Firebase colada não está certa (' + (err.code || err.message) + ').\n\nO app vai voltar para a tela de configuração: cole o bloco firebaseConfig de novo.');
+        localStorage.removeItem('gca_fb_config');
+        location.reload();
+        return;
+      }
+      alert('Falha no login: ' + err.message);
+      pedirLoginFirebase(resolve, reject);
+    });
 }
 
 // Inicia o app após login bem-sucedido
