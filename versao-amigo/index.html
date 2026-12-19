@@ -2259,7 +2259,7 @@ function iniciarFundoLogin() {
 var GC_PIN = 'gca_pin2';
 var GC_BIO = 'gca_bio2';
 var GC_BIO_OFF = 'gca_bio_off';   // "Não, só PIN": não pergunta mais sozinho
-var gcPin = '', gcFirst = '', gcStep = 0, gcAtivarBio = false;
+var gcPin = '', gcFirst = '', gcStep = 0, gcAtivarBio = false, gcTrocandoPin = false;
 
 function gcGetPin(){ return localStorage.getItem(GC_PIN)||null; }
 
@@ -2324,21 +2324,25 @@ function gcRenderLock(){
   document.getElementById('loginBox').innerHTML =
     '<div class="login-icon">🔐</div>'+
     '<h2>Bem-vindo de volta!</h2>'+
-    '<p class="login-sub" id="gcSub">'+(gcAtivarBio?'Digite seu PIN para ativar o '+gcBioNome()+'.':'Digite seu PIN para acessar o sistema.')+'</p>'+
+    '<p class="login-sub" id="gcSub">'+(gcTrocandoPin?'Digite o PIN <b>atual</b> para trocar por um novo.':gcAtivarBio?'Digite seu PIN para ativar o '+gcBioNome()+'.':'Digite seu PIN para acessar o sistema.')+'</p>'+
     '<div class="pin-dots-row" id="gcDots"></div>'+
     '<div class="pin-err-lk" id="gcErr"></div>'+
     '<div class="pin-grid-lk" id="gcGrid"></div>'+
-    (hasBio ? '<button class="bio-btn-lk" id="gcBioBtn">🪪 Entrar com '+gcBioNome()+'</button>' : '')+
-    (podeBio && !gcAtivarBio ? '<button class="bio-btn-lk" style="color:var(--text-mid);border-color:#e0e0e0" id="gcBioAtivar">🪪 Ativar '+gcBioNome()+'</button>' : '')+
+    (hasBio && !gcTrocandoPin ? '<button class="bio-btn-lk" id="gcBioBtn">🪪 Entrar com '+gcBioNome()+'</button>' : '')+
+    (podeBio && !gcAtivarBio && !gcTrocandoPin ? '<button class="bio-btn-lk" style="color:var(--text-mid);border-color:#e0e0e0" id="gcBioAtivar">🪪 Ativar '+gcBioNome()+'</button>' : '')+
+    '<button class="bio-btn-lk" style="color:var(--text-mid);border-color:#e0e0e0;font-size:0.8rem" id="gcTrocarPin">'+(gcTrocandoPin?'✗ Cancelar troca de PIN':'🔁 Trocar PIN')+'</button>'+
     '<p class="login-footer">💰 Gestão de Cobranças<br><span style="font-size:0.78rem;opacity:0.65;display:block;text-align:center">Desenvolvido por Eduardo Magalhães</span></p>';
   gcBuildDots(); gcBuildGrid(gcUnlockKey);
-  if(hasBio){
+  if(hasBio && !gcTrocandoPin){
     document.getElementById('gcBioBtn').addEventListener('click', gcTryBio);
     // iPhone só abre o Face ID depois de um toque; no Android tenta direto
     if(!gcIsIOS()) gcTryBio();
   }
   var at=document.getElementById('gcBioAtivar');
   if(at) at.addEventListener('click', function(){ gcAtivarBio=true; gcRenderLock(); });
+  document.getElementById('gcTrocarPin').addEventListener('click', function(){
+    gcTrocandoPin = !gcTrocandoPin; gcAtivarBio = false; gcRenderLock();
+  });
 }
 
 function gcBuildDots(){
@@ -2405,6 +2409,12 @@ function gcUnlockKey(k){
 }
 
 function gcCheckPin(){
+  if(gcPin===gcGetPin() && gcTrocandoPin){
+    // PIN atual conferido: segue para criar o novo
+    gcTrocandoPin=false; gcStep=1; gcRenderSetup();
+    var h=document.querySelector('#loginBox h2'); if(h) h.textContent='Novo PIN';
+    return;
+  }
   if(gcPin===gcGetPin()){
     var querBio = gcAtivarBio || localStorage.getItem(GC_BIO_OFF)!=='1';
     gcAtivarBio=false;
