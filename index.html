@@ -1917,6 +1917,31 @@ let pixAtual        = '';     // chave PIX sincronizada via Firebase
 // ─────────────────────────────
 //  INIT — tenta reconectar com config salva
 // ─────────────────────────────
+// ─────────────────────────────
+//  ATUALIZAÇÃO AUTOMÁTICA
+//  O iPhone (app na tela de início) guarda a página antiga. Ao abrir ou voltar
+//  para o app, busca o index.html sem cache e, se a versão mudou, recarrega.
+//  >>> A cada alteração publicada, mude APP_VERSAO. <<<
+// ─────────────────────────────
+const APP_VERSAO = '2026-12-20b';
+function verificarAtualizacao() {
+  fetch(location.pathname + '?checar=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.text() : '')
+    .then(txt => {
+      const m = txt.match(/const APP_VERSAO = '([^']+)'/);
+      if (!m || m[1] === APP_VERSAO) return;
+      // Só tenta uma vez por versão, para nunca ficar recarregando sem parar
+      const chave = 'app_atualizou_' + m[1];
+      if (sessionStorage.getItem(chave)) return;
+      sessionStorage.setItem(chave, '1');
+      if (typeof salvarRascunhoNova === 'function') salvarRascunhoNova();
+      location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+    })
+    .catch(() => {});
+}
+verificarAtualizacao();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarAtualizacao(); });
+
 (function init() {
   const saved = localStorage.getItem('gc_fb_config');
   if (saved) {

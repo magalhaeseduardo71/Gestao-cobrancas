@@ -321,6 +321,10 @@ html2canvas — a mesma técnica do recibo.
 
 ## Como fazer alterações com segurança (passo a passo)
 
+> **Sempre que publicar uma alteração, mude a constante `APP_VERSAO`** no
+> `index.html` (e no `versao-amigo/index.html`, se mexer nele). É ela que faz o
+> app instalado no iPhone perceber que há versão nova e recarregar sozinho.
+
 A regra de ouro: **testar no PC antes de publicar.**
 
 1. Edite o `index.html` nesta pasta (`D:\Claude_VS_Code\Gestao-cobrancas-main`).
