@@ -1453,8 +1453,9 @@
             <div class="form-group">
               <label for="dataPagInput">Data de Pagamento <span style="font-weight:400;color:#aaa">(calcula os dias)</span></label>
               <div class="input-wrap">
-                <input type="date" id="dataPagInput" onchange="diasPelaDataPag()" />
+                <input type="date" id="dataPagInput" oninput="diasPelaDataPag()" onchange="diasPelaDataPag()" />
               </div>
+              <div id="dataPagAviso" style="display:none;color:#c0392b;font-size:0.75rem;margin-top:4px;"></div>
             </div>
             <div class="form-group full">
               <label for="dataSolicInput">Data de Solicitação <span style="font-weight:400;color:#aaa">(altere se for retroativo)</span></label>
@@ -1923,7 +1924,7 @@ let pixAtual        = '';     // chave PIX sincronizada via Firebase
 //  para o app, busca o index.html sem cache e, se a versão mudou, recarrega.
 //  >>> A cada alteração publicada, mude APP_VERSAO. <<<
 // ─────────────────────────────
-const APP_VERSAO = '2026-12-20b';
+const APP_VERSAO = '2026-12-20c';
 function verificarAtualizacao() {
   fetch(location.pathname + '?checar=' + Date.now(), { cache: 'no-store' })
     .then(r => r.ok ? r.text() : '')
@@ -2584,13 +2585,17 @@ let preview = null;
 // Escolheu a data de pagamento: calcula a quantidade de dias a partir da data de solicitação
 function diasPelaDataPag() {
   const dp = document.getElementById('dataPagInput').value;
+  const aviso = document.getElementById('dataPagAviso');
+  aviso.style.display = 'none';
   if (!dp) return;
   const dsInput = document.getElementById('dataSolicInput');
   if (!dsInput.value) dsInput.value = hojeISO();
   const dias = Math.round((new Date(dp + 'T12:00:00') - new Date(dsInput.value + 'T12:00:00')) / 86400000);
+  // O iPhone já coloca a data de hoje ao abrir o seletor: sem alerta, só um aviso
+  // discreto enquanto a data escolhida não for depois da solicitação.
   if (dias < 1) {
-    alert('A data de pagamento precisa ser depois da data de solicitação (' + isoParaBR(dsInput.value) + ').');
-    document.getElementById('dataPagInput').value = '';
+    aviso.textContent = 'Escolha uma data depois de ' + isoParaBR(dsInput.value) + '.';
+    aviso.style.display = 'block';
     return;
   }
   document.getElementById('dias').value = dias;
@@ -2802,6 +2807,7 @@ function salvar() {
 function limpar() {
   // Juros
   ['nome','valorA','porcentagem','dias','dataPagInput'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('dataPagAviso').style.display = 'none';
   apagarRascunhoNova();
   document.getElementById('dataSolicInput').value = hojeISO();
   document.getElementById('resultPreview').style.display = 'none';
