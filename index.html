@@ -1443,11 +1443,17 @@
                 <span class="suffix">%</span>
               </div>
             </div>
-            <div class="form-group full">
+            <div class="form-group">
               <label for="dias">Quantidade de Dias</label>
               <div class="input-wrap">
                 <input type="number" id="dias" placeholder="Ex: 30" min="1" step="1" oninput="calcPreview()" />
                 <span class="suffix">dias</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="dataPagInput">Data de Pagamento <span style="font-weight:400;color:#aaa">(calcula os dias)</span></label>
+              <div class="input-wrap">
+                <input type="date" id="dataPagInput" onchange="diasPelaDataPag()" />
               </div>
             </div>
             <div class="form-group full">
@@ -2014,6 +2020,7 @@ function iniciarApp() {
 
   document.getElementById('dataSolicInput').value = hojeISO();
   document.getElementById('fixoDataSolic').value  = hojeISO();
+  restaurarRascunhoNova();   // volta o que estava preenchido na aba Nova
 
   db.ref('config/pix').on('value', snap => {
     pixAtual = snap.val() || '';
@@ -2549,6 +2556,56 @@ function showTab(tab) {
 // ─────────────────────────────
 let preview = null;
 
+// Escolheu a data de pagamento: calcula a quantidade de dias a partir da data de solicitação
+function diasPelaDataPag() {
+  const dp = document.getElementById('dataPagInput').value;
+  if (!dp) return;
+  const dsInput = document.getElementById('dataSolicInput');
+  if (!dsInput.value) dsInput.value = hojeISO();
+  const dias = Math.round((new Date(dp + 'T12:00:00') - new Date(dsInput.value + 'T12:00:00')) / 86400000);
+  if (dias < 1) {
+    alert('A data de pagamento precisa ser depois da data de solicitação (' + isoParaBR(dsInput.value) + ').');
+    document.getElementById('dataPagInput').value = '';
+    return;
+  }
+  document.getElementById('dias').value = dias;
+  calcPreview();
+  salvarRascunhoNova();
+}
+
+// ── Rascunho da aba Nova: o que foi digitado fica guardado neste aparelho
+//    (não some ao gerar o recibo, trocar de aba ou o app recarregar).
+//    É apagado ao salvar a cobrança ou clicar em Limpar.
+const RASCUNHO_NOVA = 'gc_rascunho_nova';
+const CAMPOS_RASCUNHO = ['nome','valorA','porcentagem','dias','dataSolicInput','dataPagInput',
+                         'fixoNome','fixoValor','fixoDataSolic','fixoDataPag'];
+
+function salvarRascunhoNova() {
+  try {
+    const r = { modo: modoAtual };
+    CAMPOS_RASCUNHO.forEach(id => { const el = document.getElementById(id); if (el) r[id] = el.value; });
+    localStorage.setItem(RASCUNHO_NOVA, JSON.stringify(r));
+  } catch (e) {}
+}
+
+function restaurarRascunhoNova() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(RASCUNHO_NOVA) || 'null'); } catch (e) {}
+  if (!r) return;
+  CAMPOS_RASCUNHO.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && r[id]) el.value = r[id];
+  });
+  if (r.modo === 'fixo' || r.modo === 'juros') setModo(r.modo); else calcPreview();
+}
+
+function apagarRascunhoNova() {
+  try { localStorage.removeItem(RASCUNHO_NOVA); } catch (e) {}
+}
+
+document.addEventListener('input',  e => { if (e.target.closest && e.target.closest('#tab-nova')) salvarRascunhoNova(); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#tab-nova')) salvarRascunhoNova(); });
+
 function calcPreview() {
   const valorA = parseFloat(document.getElementById('valorA').value);
   const pct    = parseFloat(document.getElementById('porcentagem').value);
@@ -2581,6 +2638,9 @@ function calcPreview() {
   document.getElementById('pLucro').textContent      = fmt(lucro);
   document.getElementById('pDataPag').textContent    = preview.dataPag;
   document.getElementById('resultPreview').style.display = 'block';
+  // Mantém o campo "Data de Pagamento" em sincronia com a quantidade de dias
+  const dpInput = document.getElementById('dataPagInput');
+  if (dpInput && dpInput.value !== dataPagISO) dpInput.value = dataPagISO;
 
   // Divisão com o investidor (se o bloco estiver ligado)
   const inv   = lerBlocoInvestidor(valorA);
@@ -2716,7 +2776,8 @@ function salvar() {
 // ─────────────────────────────
 function limpar() {
   // Juros
-  ['nome','valorA','porcentagem','dias'].forEach(id => document.getElementById(id).value = '');
+  ['nome','valorA','porcentagem','dias','dataPagInput'].forEach(id => document.getElementById(id).value = '');
+  apagarRascunhoNova();
   document.getElementById('dataSolicInput').value = hojeISO();
   document.getElementById('resultPreview').style.display = 'none';
   preview = null;
@@ -2749,6 +2810,7 @@ let modoAtual     = 'juros'; // 'juros' ou 'fixo'
 
 function setModo(modo) {
   modoAtual = modo;
+  salvarRascunhoNova();
   document.getElementById('formJuros').style.display = modo === 'juros' ? 'block' : 'none';
   document.getElementById('formFixo').style.display  = modo === 'fixo'  ? 'block' : 'none';
   document.getElementById('btnModoJuros').classList.toggle('active', modo === 'juros');
